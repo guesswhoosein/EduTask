@@ -96,7 +96,7 @@ wss.on('connection', (ws, req) => {
 // File upload configuration
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, path.join(__dirname, '..', 'uploads'));
+        cb(null, path.join(__dirname, 'uploads'));
     },
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
@@ -159,8 +159,8 @@ const sessionMiddleware = session({
 app.use(sessionMiddleware);
 
 // Serve static files
-app.use(express.static(path.join(__dirname, '..')));
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use(express.static(path.join(__dirname)));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // File upload endpoint
 app.post('/api/upload', upload.single('file'), (req, res) => {
@@ -209,7 +209,7 @@ async function startServer() {
 
         // Serve frontend
         app.get('/', (req, res) => {
-            res.sendFile(path.join(__dirname, '..', 'index.html'));
+            res.sendFile(path.join(__dirname, 'index.html'));
         });
 
         // Error handling

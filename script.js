@@ -11,6 +11,18 @@ let currentUser = null;
 // --- LOGIN HANDLER (API Based) ---
 async function handleLogin(event) {
     event.preventDefault();
+
+    // UI Feedback - Spinner
+    const btn = document.querySelector('.hero-submit-btn');
+    const btnText = btn ? btn.querySelector('.btn-text') : null;
+    const btnSpinner = btn ? btn.querySelector('.btn-spinner') : null;
+
+    if (btn && btnText && btnSpinner) {
+        btnText.classList.add('hidden');
+        btnSpinner.classList.remove('hidden');
+        btn.disabled = true;
+    }
+
     const form = document.getElementById('login-form');
     const role = form.role.value;
     const username = form.username.value.trim();
@@ -215,11 +227,20 @@ async function handleLogin(event) {
         // Initialize Mythic Shop rotation system
         if (typeof initMythicShop === 'function') initMythicShop();
 
+        // Connect WebSocket
+        if (typeof connectWebSocket === 'function') connectWebSocket();
 
     } catch (error) {
         console.error('Login error:', error);
         errorMessage.textContent = 'Server ilə əlaqə yoxdur!';
         errorMessage.classList.remove('hidden');
+    } finally {
+        // Reset UI Feedback
+        if (btn && btnText && btnSpinner) {
+            btnText.classList.remove('hidden');
+            btnSpinner.classList.add('hidden');
+            btn.disabled = false;
+        }
     }
 }
 
@@ -1681,15 +1702,43 @@ function getToastIcon(type) {
 // --- ACCESSIBILITY FUNCTIONS ---
 function toggleContrast() {
     const toggle = document.getElementById('contrast-toggle');
-    toggle.classList.toggle('active');
+    if (toggle) toggle.classList.toggle('active');
     body.classList.toggle('high-contrast');
+    localStorage.setItem('highContrast', document.body.classList.contains('high-contrast'));
 }
 
 function toggleFontSize() {
     const toggle = document.getElementById('font-toggle');
-    toggle.classList.toggle('active');
+    if (toggle) toggle.classList.toggle('active');
     body.classList.toggle('large-font');
+    localStorage.setItem('largeFont', document.body.classList.contains('large-font'));
 }
+
+function toggleTheme() {
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) toggle.classList.toggle('active');
+    document.body.classList.toggle('dark-mode');
+    localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+}
+
+// Load saved accessibility settings
+(function loadAccessibilitySettings() {
+    if (localStorage.getItem('darkMode') === 'true') {
+        document.body.classList.add('dark-mode');
+        const toggle = document.getElementById('theme-toggle');
+        if (toggle) toggle.classList.add('active');
+    }
+    if (localStorage.getItem('highContrast') === 'true') {
+        document.body.classList.add('high-contrast');
+        const toggle = document.getElementById('contrast-toggle');
+        if (toggle) toggle.classList.add('active');
+    }
+    if (localStorage.getItem('largeFont') === 'true') {
+        document.body.classList.add('large-font');
+        const toggle = document.getElementById('font-toggle');
+        if (toggle) toggle.classList.add('active');
+    }
+})();
 
 // --- E-PORTFOLIO FUNCTIONS ---
 function openEPortfolioModal() {
@@ -2102,39 +2151,6 @@ function markAsRead(notificationId) {
 }
 
 // --- SHOP FUNCTIONS ---
-function renderShop() {
-    const shopItemsContainer = document.getElementById('shop-items');
-    document.getElementById('shop-user-points').textContent = userPoints;
-    shopItemsContainer.innerHTML = '';
-
-    // Check for mythic item availability (weekly rotation)
-    const currentWeek = Math.floor(Date.now() / (1000 * 60 * 60 * 24 * 7));
-    shopItems.forEach(item => {
-        if (item.rarity === 'mythic') {
-            item.available = currentWeek % 2 === 0; // Available every other week
-        }
-    });
-
-    shopItems.forEach(item => {
-        if (item.rarity === 'mythic' && !item.available) return;
-
-        const canAfford = userPoints >= item.price;
-        const owned = userInventory.some(inv => inv.id === item.id);
-
-        shopItemsContainer.innerHTML += `
-                <div class="shop-item ${item.rarity}">
-                    <div class="rarity-badge">${item.rarity.toUpperCase()}</div>
-                    <div class="item-icon">${item.icon}</div>
-                    <h4>${item.name}</h4>
-                    <p>${item.description}</p>
-                    <div class="price">${item.price} xal</div>
-                    <button class="action-btn" style="background:${canAfford && !owned ? 'var(--primary-color)' : '#ccc'};width:auto;padding:8px 15px;font-size:0.9em;" onclick="buyItem(${item.id})" ${!canAfford || owned ? 'disabled' : ''}>
-                        ${owned ? 'Alınıb' : canAfford ? 'Al' : 'Kifayət deyil'}
-                    </button>
-                </div>
-            `;
-    });
-}
 
 function buyItem(itemId) {
     const item = shopItems.find(i => i.id === itemId);
@@ -4338,6 +4354,9 @@ async function submitTask(event, taskId) {
             return;
         }
 
+        // Record streak
+        if (typeof recordDailyActivity === 'function') recordDailyActivity();
+
         saveSubmission(taskId, {
             submittedText: text || null,
             submittedFile: file ? file.name : null,
@@ -5845,121 +5864,6 @@ function getTimeAgo(date) {
     return `${days} gün əvvəl`;
 }
 
-// ========================================
-// ACCESSIBILITY TOGGLES (Fixed)
-// ========================================
-function toggleTheme() {
-    const toggle = document.getElementById('theme-toggle');
-    if (toggle) toggle.classList.toggle('active');
-    document.body.classList.toggle('dark-mode');
-    localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
-}
-
-// Re-declare toggleContrast and toggleFontSize to ensure they work
-window.toggleContrast = function () {
-    const toggle = document.getElementById('contrast-toggle');
-    if (toggle) toggle.classList.toggle('active');
-    document.body.classList.toggle('high-contrast');
-    localStorage.setItem('highContrast', document.body.classList.contains('high-contrast'));
-};
-
-window.toggleFontSize = function () {
-    const toggle = document.getElementById('font-toggle');
-    if (toggle) toggle.classList.toggle('active');
-    document.body.classList.toggle('large-font');
-    localStorage.setItem('largeFont', document.body.classList.contains('large-font'));
-};
-
-// Load saved accessibility settings
-(function loadAccessibilitySettings() {
-    if (localStorage.getItem('darkMode') === 'true') {
-        document.body.classList.add('dark-mode');
-        const toggle = document.getElementById('theme-toggle');
-        if (toggle) toggle.classList.add('active');
-    }
-    if (localStorage.getItem('highContrast') === 'true') {
-        document.body.classList.add('high-contrast');
-        const toggle = document.getElementById('contrast-toggle');
-        if (toggle) toggle.classList.add('active');
-    }
-    if (localStorage.getItem('largeFont') === 'true') {
-        document.body.classList.add('large-font');
-        const toggle = document.getElementById('font-toggle');
-        if (toggle) toggle.classList.add('active');
-    }
-})();
-
-// ========================================
-// STREAK SYSTEM
-// ========================================
-function checkStreak() {
-    const today = new Date().toDateString();
-    const lastTaskDate = localStorage.getItem('lastTaskDate');
-    const savedStreak = parseInt(localStorage.getItem('userStreak')) || 0;
-
-    if (lastTaskDate) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-
-        if (lastTaskDate === today) {
-            // Already completed task today
-            userStreak = savedStreak;
-        } else if (lastTaskDate === yesterday.toDateString()) {
-            // Completed task yesterday, streak continues
-            userStreak = savedStreak;
-        } else {
-            // Missed a day, reset streak
-            userStreak = 0;
-            localStorage.setItem('userStreak', '0');
-        }
-    } else {
-        userStreak = 0;
-    }
-
-    updateStreakDisplay();
-}
-
-function updateStreakDisplay() {
-    const streakCount = document.getElementById('streak-count');
-    const streakContainer = document.getElementById('streak-container');
-
-    if (streakCount) {
-        streakCount.textContent = userStreak;
-    }
-
-    if (streakContainer && currentUserRole === 'student') {
-        streakContainer.classList.remove('hidden');
-        if (userStreak > 0) {
-            streakContainer.classList.add('active');
-        } else {
-            streakContainer.classList.remove('active');
-        }
-    }
-}
-
-function incrementStreak() {
-    const today = new Date().toDateString();
-    const lastTaskDate = localStorage.getItem('lastTaskDate');
-
-    if (lastTaskDate !== today) {
-        userStreak++;
-        localStorage.setItem('userStreak', userStreak.toString());
-        localStorage.setItem('lastTaskDate', today);
-        updateStreakDisplay();
-
-        if (userStreak > 0 && userStreak % 7 === 0) {
-            showToast(`🔥 ${userStreak} günlük seriya! Əla!`, 'success');
-            awardPoints(50, `${userStreak} günlük seriya bonusu`);
-        }
-    }
-}
-
-// Hook into task submission to increment streak
-const originalSubmitTask = submitTask;
-submitTask = function (event, taskId) {
-    originalSubmitTask(event, taskId);
-    incrementStreak();
-};
 
 // ========================================
 // ROLE-SPECIFIC NOTIFICATIONS
@@ -6338,69 +6242,6 @@ renderShop = function () {
     shopContainer.parentNode.appendChild(timerDiv);
 };
 
-// ========================================  
-// STREAK FIX
-// ========================================
-// Ensure streak functions work properly
-window.checkStreak = function () {
-    const today = new Date().toDateString();
-    const lastTaskDate = localStorage.getItem('lastTaskDate');
-    const savedStreak = parseInt(localStorage.getItem('userStreak')) || 0;
-
-    if (lastTaskDate) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-
-        if (lastTaskDate === today) {
-            userStreak = savedStreak;
-        } else if (lastTaskDate === yesterday.toDateString()) {
-            userStreak = savedStreak;
-        } else {
-            userStreak = 0;
-            localStorage.setItem('userStreak', '0');
-        }
-    } else {
-        userStreak = 0;
-    }
-
-    updateStreakDisplay();
-};
-
-window.updateStreakDisplay = function () {
-    const streakCount = document.getElementById('streak-count');
-    const streakContainer = document.getElementById('streak-container');
-
-    if (streakCount) {
-        streakCount.textContent = userStreak;
-    }
-
-    if (streakContainer && currentUserRole === 'student') {
-        streakContainer.classList.remove('hidden');
-        if (userStreak > 0) {
-            streakContainer.classList.add('active');
-        } else {
-            streakContainer.classList.remove('active');
-        }
-    }
-};
-
-window.incrementStreak = function () {
-    const today = new Date().toDateString();
-    const lastTaskDate = localStorage.getItem('lastTaskDate');
-
-    if (lastTaskDate !== today) {
-        userStreak++;
-        localStorage.setItem('userStreak', userStreak.toString());
-        localStorage.setItem('lastTaskDate', today);
-        updateStreakDisplay();
-        showToast('🔥 Streak artırıldı! ' + userStreak + ' gün', 'success');
-
-        if (userStreak > 0 && userStreak % 7 === 0) {
-            showToast('🎉 ' + userStreak + ' günlük seriya bonusu!', 'success');
-            awardPoints(50, userStreak + ' günlük seriya bonusu');
-        }
-    }
-};
 
 // ========================================
 // FRIENDS SYSTEM
@@ -6744,25 +6585,7 @@ function checkCapsLock(event) {
     }
 }
 
-// Login Spinner
-const originalHandleLogin = handleLogin;
-window.handleLogin = async function (event) {
-    event.preventDefault();
-    const btn = document.querySelector('.hero-submit-btn');
-    const btnText = btn.querySelector('.btn-text');
-    const btnSpinner = btn.querySelector('.btn-spinner');
-
-    if (btnText) btnText.classList.add('hidden');
-    if (btnSpinner) btnSpinner.classList.remove('hidden');
-    btn.disabled = true;
-
-    setTimeout(async () => {
-        if (btnText) btnText.classList.remove('hidden');
-        if (btnSpinner) btnSpinner.classList.add('hidden');
-        btn.disabled = false;
-        await originalHandleLogin(event);
-    }, 800);
-};
+// Login Spinner logic merged into handleLogin
 
 // --- BATCH 3: Chat & Messaging ---
 
@@ -7217,14 +7040,7 @@ async function uploadFile(file) {
     }
 }
 
-// Connect WebSocket after login
-const originalHandleLoginForWS = handleLogin;
-window.handleLogin = async function (event) {
-    await originalHandleLoginForWS(event);
-    if (currentUser) {
-        connectWebSocket();
-    }
-};
+// WebSocket connection logic merged into handleLogin
 
 // Add typing listener to chat input
 document.addEventListener('DOMContentLoaded', () => {
