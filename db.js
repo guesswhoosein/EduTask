@@ -6,7 +6,7 @@ const path = require('path');
 // Use current directory for database in production
 const dbDir = process.env.NODE_ENV === 'production'
     ? path.join(__dirname, 'data')
-    : path.join(__dirname, '..', 'database');
+    : path.join(__dirname, 'database');
 
 // Ensure database directory exists
 if (!fs.existsSync(dbDir)) {
@@ -102,13 +102,13 @@ setInterval(() => {
     try {
         const fs = require('fs');
         const path = require('path');
-        const backupPath = path.join(__dirname, '..', 'database', `edutask-backup-${Date.now()}.db`);
+        const backupPath = path.join(__dirname, 'database', `edutask-backup-${Date.now()}.db`);
         if (fs.existsSync(dbPath)) {
             fs.copyFileSync(dbPath, backupPath);
             console.log(`Database backup created: ${backupPath}`);
 
             // Keep only last 5 backups
-            const backupDir = path.join(__dirname, '..', 'database');
+            const backupDir = path.join(__dirname, 'database');
             const backups = fs.readdirSync(backupDir)
                 .filter(file => file.startsWith('edutask-backup-') && file.endsWith('.db'))
                 .sort()
